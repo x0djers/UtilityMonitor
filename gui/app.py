@@ -1,21 +1,27 @@
 import tkinter as tk
 from tkinter import ttk
 from sqlalchemy import select
+from matplotlib.figure import Figure
 from sqlalchemy.orm import joinedload
+from datetime import datetime, timedelta, timezone
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from core.database import get_session
-from core.models import Device, DeviceModel, Room
+from core.models import Device, DeviceModel, Measurement, Room
 
 
 class UtilityMonitorApp(tk.Tk):
   def __init__(self) -> None:
     super().__init__()
     self.title("Система учёта и анализа коммунальных ресурсов")
-    self.geometry("1040x660")
+    self.geometry("1080x720")
     self.minsize(840, 540)
+
+    self._device_choices: dict[str, int] = {}
 
     self._build_layout()
     self.refresh_devices()
+    self.refresh_device_selector()
 
   def _build_layout(self) -> None:
     """Создаёт верхнюю панель и блок вкладок."""
@@ -45,7 +51,7 @@ class UtilityMonitorApp(tk.Tk):
     ttk.Button(
         toolbar,
         text="Обновить список",
-        command=self.refresh_devices,
+        command=self._on_refresh_devices_click,
     ).pack(side=tk.LEFT)
 
     self.devices_count_var = tk.StringVar(value="Приборов: 0")
@@ -87,6 +93,12 @@ class UtilityMonitorApp(tk.Tk):
     self.devices_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
+  def _on_refresh_devices_click(self) -> None:
+    """Обновляет таблицу приборов и выпадающий
+       список на вкладке мониторинга."""
+    self.refresh_devices()
+    self.refresh_device_selector()
+
   def refresh_devices(self) -> None:
     """Загружает приборы учёта из БД и обновляет таблицу."""
     for row_id in self.devices_tree.get_children():
@@ -105,8 +117,11 @@ class UtilityMonitorApp(tk.Tk):
       devices = session.execute(stmt).scalars().unique().all()
 
     for device in devices:
-      room_name = device.room.name if (isinstance(device.room, Room)
-                                       and device.room) else "—"
+      room_name = (
+          device.room.name
+          if (isinstance(device.room, Room) and device.room)
+          else "—"
+      )
       model_label = "—"
       resource_name = "—"
       unit_name = "—"
@@ -143,10 +158,151 @@ class UtilityMonitorApp(tk.Tk):
     self.devices_count_var.set(f"Приборов: {len(devices)}")
 
   def _build_monitoring_tab(self) -> None:
-    ttk.Label(
-        self.monitoring_tab,
-        text="Показания",
-    ).pack(anchor=tk.W)
+    """Создаёт панель выбора прибора и встроенный график Matplotlib."""
+    controls = ttk.Frame(self.monitoring_tab)
+    controls.pack(fill=tk.X, pady=(0, 8))
+
+    ttk.Label(controls, text="Прибор:").pack(side=tk.LEFT, padx=(0, 6))
+
+    self.device_var = tk.StringVar()
+    self.device_combo = ttk.Combobox(
+        controls,
+        textvariable=self.device_var,
+        state="readonly",
+        width=42,
+    )
+    self.device_combo.pack(side=tk.LEFT, padx=(0, 12))
+
+    ttk.Label(controls, text="Период (ч):").pack(side=tk.LEFT, padx=(0, 6))
+    self.hours_var = tk.StringVar(value="24")
+    self.hours_combo = ttk.Combobox(
+        controls,
+        textvariable=self.hours_var,
+        values=("6", "12", "24", "72", "168"),
+        state="readonly",
+        width=7,
+    )
+    self.hours_combo.pack(side=tk.LEFT, padx=(0, 12))
+
+    ttk.Button(
+        controls,
+        text="Построить график",
+        command=self.plot_selected_device,
+    ).pack(side=tk.LEFT)
+
+    self.monitoring_status_var = tk.StringVar(value="")
+    ttk.Label(controls, textvariable=self.monitoring_status_var).pack(
+        side=tk.RIGHT
+    )
+
+    chart_frame = ttk.Frame(self.monitoring_tab)
+    chart_frame.pack(fill=tk.BOTH, expand=True)
+
+    self.figure = Figure(figsize=(8, 4.5), dpi=100)
+    self.ax = self.figure.add_subplot(111)
+    self._draw_empty_chart("Выберите прибор и нажмите «Построить график»")
+
+    self.canvas = FigureCanvasTkAgg(self.figure, master=chart_frame)
+    self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+  def refresh_device_selector(self) -> None:
+    """Обновляет список приборов в выпадающем меню мониторинга."""
+    stmt = (
+        select(Device)
+        .options(
+            joinedload(Device.room),
+            joinedload(Device.model).joinedload(DeviceModel.resource_type),
+        )
+        .order_by(Device.id)
+    )
+
+    with get_session() as session:
+      devices = session.execute(stmt).scalars().unique().all()
+
+    self._device_choices.clear()
+    labels: list[str] = []
+
+    for device in devices:
+      room_name = device.room.name if device.room else "Помещение"
+      resource_name = (
+          device.model.resource_type.name
+          if device.model and device.model.resource_type
+          else "Ресурс"
+      )
+      label = f"#{device.id} — {room_name} ({resource_name})"
+      self._device_choices[label] = device.id
+      labels.append(label)
+
+    self.device_combo["values"] = labels
+    if labels and self.device_var.get() not in self._device_choices:
+      self.device_combo.current(0)
+
+  def _draw_empty_chart(self, message: str) -> None:
+    """Очищает оси графика и выводит текстовое сообщение по центру."""
+    self.ax.clear()
+    self.ax.text(
+        0.5,
+        0.5,
+        message,
+        ha="center",
+        va="center",
+        transform=self.ax.transAxes,
+    )
+    self.ax.set_xticks([])
+    self.ax.set_yticks([])
+
+  def plot_selected_device(self) -> None:
+    """Загружает показания выбранного прибора и обновляет график."""
+    selected_label = self.device_var.get()
+    device_id = self._device_choices.get(selected_label)
+    if device_id is None:
+      self._draw_empty_chart("Нет доступных приборов для отображения")
+      self.canvas.draw()
+      return
+
+    try:
+      hours = int(self.hours_var.get())
+    except ValueError:
+      hours = 24
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    stmt = (
+        select(Measurement)
+        .where(
+            Measurement.device_id == device_id,
+            Measurement.time >= cutoff,
+        )
+        .order_by(Measurement.time.asc())
+    )
+
+    with get_session() as session:
+      rows = session.execute(stmt).scalars().all()
+
+    self.ax.clear()
+    self.ax.set_xticks([])
+    self.ax.set_yticks([])
+
+    if not rows:
+      self._draw_empty_chart(
+          f"Нет показаний для прибора #{device_id} за последние {hours} ч"
+      )
+      self.monitoring_status_var.set("Точек: 0")
+      self.canvas.draw()
+      return
+
+    timestamps = [row.time for row in rows]
+    values = [row.value for row in rows]
+
+    self.ax.plot(timestamps, values, marker="o", linewidth=2, markersize=4)
+    self.ax.set_title(f"{selected_label} — за {hours} ч")
+    self.ax.set_xlabel("Время")
+    self.ax.set_ylabel("Показание")
+    self.ax.grid(True, linestyle="--", alpha=0.4)
+    self.figure.autofmt_xdate()
+    self.figure.tight_layout()
+
+    self.monitoring_status_var.set(f"Точек: {len(rows)}")
+    self.canvas.draw()
 
   def _build_incidents_tab(self) -> None:
     ttk.Label(
