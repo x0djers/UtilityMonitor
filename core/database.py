@@ -29,11 +29,13 @@ def get_session() -> Session:
 
 
 def init_db() -> None:
-  """Создаёт все таблицы по моделям"""
+  """Создаёт таблицы и гипертаблицу измерений."""
+  with engine.begin() as conn:
+    conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb;"))
+
   Base.metadata.create_all(bind=engine)
 
   with engine.begin() as conn:
-    conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb;"))
     conn.execute(
         text(
             "SELECT create_hypertable('measurements', 'time', if_not_exists =>"
