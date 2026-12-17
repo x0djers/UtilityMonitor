@@ -1,5 +1,6 @@
-from sqlalchemy import select
 from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select
 
 from core.database import get_session
 from core.models import (
@@ -35,8 +36,7 @@ def _has_open_incident(
     type_id: int,
     lookback_minutes: int = 10,
 ) -> bool:
-  """Проверяет, есть ли недавний неразрешённый и
-     нцидент по этому прибору и типу."""
+  """Проверяет, есть ли недавний неразрешённый инцидент по прибору."""
   cutoff = datetime.now(timezone.utc) - timedelta(minutes=lookback_minutes)
 
   stmt = select(Incident).where(
@@ -49,12 +49,38 @@ def _has_open_incident(
   return session.execute(stmt).first() is not None
 
 
+def _delta_ratio(values: list[float]) -> float | None:
+  """Считает отношение последнего приращения к среднему предыдущих.
+
+  Показания приборов накопительные, поэтому анализируются не сами
+  значения, а их разности. Отрицательные и нулевые приращения
+  (например, после замены прибора) в базовой линии не учитываются.
+  """
+  if len(values) < 3:
+    return None
+
+  deltas = [values[i] - values[i - 1] for i in range(1, len(values))]
+  latest_delta = deltas[-1]
+
+  if latest_delta <= 0:
+    return None
+
+  previous_deltas = [delta for delta in deltas[:-1] if delta > 0]
+  if not previous_deltas:
+    return None
+
+  baseline = sum(previous_deltas) / len(previous_deltas)
+  if baseline <= 0:
+    return None
+
+  return latest_delta / baseline
+
+
 def detect_anomalies(
     multiplier_threshold: float = 3.5,
     lookback_minutes: int = 15,
 ) -> list[Incident]:
-  """Проверяет свежие показания приборов и
-     регистрирует новые инциденты при аномалиях."""
+  """Проверяет свежие приращения показаний и создаёт инциденты."""
 
   now = datetime.now(timezone.utc)
   window_start = now - timedelta(minutes=lookback_minutes)
@@ -85,21 +111,16 @@ def detect_anomalies(
       )
       measurements = session.execute(stmt).scalars().all()
 
-      if len(measurements) < 2:
+      if len(measurements) < 3:
         continue
 
       values = [float(m.value) for m in measurements]
-      baseline = sum(values[:-1]) / len(values[:-1])
+      ratio = _delta_ratio(values)
+
+      if ratio is None or ratio < multiplier_threshold:
+        continue
+
       latest = measurements[-1]
-      latest_val = float(latest.value)
-
-      if baseline <= 0:
-        continue
-
-      ratio = latest_val / baseline
-      if ratio < multiplier_threshold:
-        continue
-
       target_type = (
           critical_type if ratio >= multiplier_threshold * 2 else warning_type
       )

@@ -1,10 +1,17 @@
 from dataclasses import dataclass
-from sqlalchemy import func, select
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import func, select
+
 from core.database import get_session
-from core.models import (Device, DeviceModel, Measurement,
-                         ResourceType, TariffPlan)
+from core.models import (
+    Device,
+    DeviceModel,
+    Measurement,
+    ResourceType,
+    Room,
+    TariffPlan,
+)
 
 
 @dataclass
@@ -27,53 +34,25 @@ def get_consumption_summary(
     period_start: datetime | None = None,
     period_end: datetime | None = None,
 ) -> list[ConsumptionSummary]:
-  """Рассчитывает расход ресурсов и ориентировочную
-     стоимость за указанный интервал."""
+  """Рассчитывает расход ресурсов и ориентировочную стоимость.
+
+  Показания приборов накопительные, поэтому расход за период считается
+  как разность максимального и минимального показаний.
+  """
   end_dt = period_end or datetime.now(timezone.utc)
   start_dt = period_start or (end_dt - timedelta(hours=hours))
 
   stmt = (
       select(
           Device.id.label("device_id"),
-          Device.room_id,
-          ResourceType.name.label("resource_name"),
-          ResourceType.unit.label("unit"),
-          TariffPlan.tariff.label("tariff"),
-          func.coalesce(func.sum(Measurement.value), 0.0).label(
-              "total_consumption"
-          ),
-      )
-      .join(DeviceModel, Device.model_id == DeviceModel.id)
-      .join(ResourceType, DeviceModel.resource_type_id == ResourceType.id)
-      .outerjoin(TariffPlan, TariffPlan.resource_type_id == ResourceType.id)
-      .outerjoin(
-          Measurement,
-          (Measurement.device_id == Device.id)
-          & (Measurement.time >= start_dt)
-          & (Measurement.time <= end_dt),
-      )
-      .group_by(
-          Device.id,
-          Device.room_id,
-          ResourceType.name,
-          ResourceType.unit,
-          TariffPlan.tariff,
-      )
-      .order_by(Device.id)
-  )
-
-  from core.models import Room
-
-  stmt_with_rooms = (
-      select(
-          Device.id.label("device_id"),
           Room.name.label("room_name"),
           ResourceType.name.label("resource_name"),
           ResourceType.unit.label("unit"),
           func.coalesce(TariffPlan.tariff, 0.0).label("tariff"),
-          func.coalesce(func.sum(Measurement.value), 0.0).label(
-              "total_consumption"
-          ),
+          func.coalesce(
+              func.max(Measurement.value) - func.min(Measurement.value),
+              0.0,
+          ).label("total_consumption"),
       )
       .join(Room, Device.room_id == Room.id)
       .join(DeviceModel, Device.model_id == DeviceModel.id)
@@ -98,7 +77,7 @@ def get_consumption_summary(
   results: list[ConsumptionSummary] = []
 
   with get_session() as session:
-    rows = session.execute(stmt_with_rooms).all()
+    rows = session.execute(stmt).all()
     for row in rows:
       consumption = round(float(row.total_consumption), 4)
       tariff_val = float(row.tariff)

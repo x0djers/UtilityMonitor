@@ -33,6 +33,16 @@ def test_get_readings_custom_count():
   assert [r["device_id"] for r in payload["readings"]] == [1, 2, 3, 4, 5]
 
 
+def test_readings_are_cumulative():
+  """Проверяет, что показания растут между последовательными опросами."""
+  client = app.test_client()
+  first = client.get("/api/readings?count=3").get_json()["readings"]
+  second = client.get("/api/readings?count=3").get_json()["readings"]
+
+  for before, after in zip(first, second):
+    assert after["value"] > before["value"]
+
+
 def test_get_readings_invalid_count():
   """Проверяет отказ при некорректном значении count."""
   client = app.test_client()

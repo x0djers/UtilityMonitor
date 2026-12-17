@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock, patch
 from datetime import datetime, timedelta, timezone
 
-from analytics.anomaly_detector import detect_anomalies
+from analytics.anomaly_detector import _delta_ratio, detect_anomalies
 from analytics.consumption import get_consumption_summary
 
 
@@ -34,6 +34,21 @@ def test_consumption_summary_calculates_cost():
   assert item.room_name == "Кухня"
   assert item.total_consumption == 2.5
   assert item.estimated_cost == 106.25
+
+
+def test_delta_ratio_detects_anomaly():
+  """Проверяет, что аномалия находится по приращениям показаний."""
+  ratio = _delta_ratio([100.0, 100.1, 100.2, 101.0])
+
+  assert ratio is not None
+  assert ratio > 3.5
+
+
+def test_delta_ratio_skips_flat_or_reset_data():
+  """Проверяет пропуск недостаточных, нулевых и отрицательных приращений."""
+  assert _delta_ratio([100.0, 101.0]) is None
+  assert _delta_ratio([100.0, 100.0, 100.0, 100.0]) is None
+  assert _delta_ratio([100.0, 101.0, 100.5]) is None
 
 
 def test_detect_anomalies_skips_insufficient_data():
