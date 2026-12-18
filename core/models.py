@@ -2,6 +2,8 @@ import enum
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -35,6 +37,18 @@ class StatusEnum(enum.Enum):
     IN_PROCESS = "IN_PROCESS"
     RESOLVED = "RESOLVED"
     IGNORED = "IGNORED"
+
+
+class UserRoleEnum(enum.Enum):
+    ADMIN = "ADMIN"
+    OPERATOR = "OPERATOR"
+    ANALYST = "ANALYST"
+
+
+class BackupStatusEnum(enum.Enum):
+    IN_PROGRESS = "IN_PROGRESS"
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
 
 
 class Room(Base):
@@ -280,4 +294,74 @@ class Incident(Base):
     device: Mapped["Device"] = relationship(back_populates="incidents")
     incident_type: Mapped["IncidentType"] = relationship(
         back_populates="incidents"
+    )
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("username", name="uq_users_username"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    role: Mapped[UserRoleEnum] = mapped_column(
+        SQLEnum(UserRoleEnum, name="user_role_enum"), nullable=False
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("now()"),
+    )
+    last_login: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+class BackupLog(Base):
+    __tablename__ = "backup_logs"
+    __table_args__ = (
+        CheckConstraint(
+            "finished_at IS NULL OR finished_at >= started_at",
+            name="ck_backup_logs_finished_after_started",
+        ),
+        Index("ix_backup_logs_started_at", "started_at"),
+        Index("ix_backup_logs_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("now()"),
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    status: Mapped[BackupStatusEnum] = mapped_column(
+        SQLEnum(BackupStatusEnum, name="backup_status_enum"),
+        nullable=False,
+        default=BackupStatusEnum.IN_PROGRESS,
+        server_default=text("'IN_PROGRESS'"),
+    )
+    file_name: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
+    size_bytes: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+    remote_path: Mapped[str | None] = mapped_column(
+        String(500), nullable=True
+    )
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
     )
