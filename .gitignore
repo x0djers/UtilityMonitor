@@ -1,23 +1,34 @@
-# Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.venv/
 venv/
 ENV/
 env/
-.env
-uv.lock
+*.egg-info/
+build/
+dist/
 
-# IDE / Editors
+.env
+
 .idea/
 .vscode/
 *.swp
 *.swo
 
-# OS specific
 .DS_Store
 Thumbs.db
 
-# Temp
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+backups/
+*.dump
+logs/
+*.log
 reports
