@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from core.database import get_session, init_db
+from core.database import get_admin_session, init_db
 from core.models import (
     Device,
     DeviceModel,
@@ -14,10 +14,9 @@ from core.models import (
 
 
 def seed_data() -> None:
-  """Заполняет базу данных тестовыми справочниками и приборами учета."""
   now = datetime.now(timezone.utc)
 
-  with get_session() as session:
+  with get_admin_session() as session:
     if session.query(ResourceType).count() > 0:
       print("Справочники уже заполнены, генерация пропущена.")
       return
