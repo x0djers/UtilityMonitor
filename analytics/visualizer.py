@@ -14,8 +14,6 @@ def plot_measurements(
     output_dir: Path = Path("reports"),
     filename: str = "measurements_timeseries.png",
 ) -> Path | None:
-  """Строит график динамики показаний по приборам за указанный
-     период и сохраняет в PNG."""
   end_dt = datetime.now(timezone.utc)
   start_dt = end_dt - timedelta(hours=hours)
 

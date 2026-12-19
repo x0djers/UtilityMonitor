@@ -3,7 +3,6 @@ from simulator.mock_gateway import app
 
 
 def test_get_readings_default():
-  """Проверяет ответ /api/readings по умолчанию."""
   client = app.test_client()
   response = client.get("/api/readings")
 
@@ -23,7 +22,6 @@ def test_get_readings_default():
 
 
 def test_get_readings_custom_count():
-  """Проверяет передачу параметра count."""
   client = app.test_client()
   response = client.get("/api/readings?count=5")
 
@@ -34,7 +32,6 @@ def test_get_readings_custom_count():
 
 
 def test_readings_are_cumulative():
-  """Проверяет, что показания растут между последовательными опросами."""
   client = app.test_client()
   first = client.get("/api/readings?count=3").get_json()["readings"]
   second = client.get("/api/readings?count=3").get_json()["readings"]
@@ -44,7 +41,6 @@ def test_readings_are_cumulative():
 
 
 def test_get_readings_invalid_count():
-  """Проверяет отказ при некорректном значении count."""
   client = app.test_client()
 
   bad_low = client.get("/api/readings?count=0")

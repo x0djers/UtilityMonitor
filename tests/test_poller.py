@@ -6,7 +6,6 @@ from poller.poller import fetch_readings, save_measurements
 
 
 def test_fetch_readings_success():
-  """Проверяет успешное получение списка показаний с HTTP-шлюза."""
   fake_response = MagicMock()
   fake_response.json.return_value = {
       "timestamp": "2026-12-09T20:00:00+00:00",
@@ -27,7 +26,6 @@ def test_fetch_readings_success():
 
 
 def test_fetch_readings_network_error():
-  """Проверяет, что сетевое исключение возвращает None и не роняет процесс."""
   with patch(
       "poller.poller.requests.get",
       side_effect=requests.ConnectionError("Connection refused"),
@@ -38,7 +36,6 @@ def test_fetch_readings_network_error():
 
 
 def test_save_measurements_batch():
-  """Проверяет батчевое сохранение валидных записей в БД."""
   mock_session = MagicMock()
   mock_session.__enter__.return_value = mock_session
 

@@ -24,7 +24,6 @@ class UtilityMonitorApp(tk.Tk):
     self.refresh_device_selector()
 
   def _build_layout(self) -> None:
-    """Создаёт верхнюю панель и блок вкладок."""
     header = ttk.Frame(self, padding=(12, 10, 12, 6))
     header.pack(fill=tk.X)
 
@@ -44,7 +43,6 @@ class UtilityMonitorApp(tk.Tk):
     self._build_incidents_tab()
 
   def _build_devices_tab(self) -> None:
-    """Создаёт панель управления и таблицу приборов учёта."""
     toolbar = ttk.Frame(self.devices_tab)
     toolbar.pack(fill=tk.X, pady=(0, 8))
 
@@ -94,13 +92,10 @@ class UtilityMonitorApp(tk.Tk):
     scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
   def _on_refresh_devices_click(self) -> None:
-    """Обновляет таблицу приборов и выпадающий
-       список на вкладке мониторинга."""
     self.refresh_devices()
     self.refresh_device_selector()
 
   def refresh_devices(self) -> None:
-    """Загружает приборы учёта из БД и обновляет таблицу."""
     for row_id in self.devices_tree.get_children():
       self.devices_tree.delete(row_id)
 
@@ -158,7 +153,6 @@ class UtilityMonitorApp(tk.Tk):
     self.devices_count_var.set(f"Приборов: {len(devices)}")
 
   def _build_monitoring_tab(self) -> None:
-    """Создаёт панель выбора прибора и встроенный график Matplotlib."""
     controls = ttk.Frame(self.monitoring_tab)
     controls.pack(fill=tk.X, pady=(0, 8))
 
@@ -206,7 +200,6 @@ class UtilityMonitorApp(tk.Tk):
     self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
   def refresh_device_selector(self) -> None:
-    """Обновляет список приборов в выпадающем меню мониторинга."""
     stmt = (
         select(Device)
         .options(
@@ -238,7 +231,6 @@ class UtilityMonitorApp(tk.Tk):
       self.device_combo.current(0)
 
   def _draw_empty_chart(self, message: str) -> None:
-    """Очищает оси графика и выводит текстовое сообщение по центру."""
     self.ax.clear()
     self.ax.text(
         0.5,
@@ -252,7 +244,6 @@ class UtilityMonitorApp(tk.Tk):
     self.ax.set_yticks([])
 
   def plot_selected_device(self) -> None:
-    """Загружает показания выбранного прибора и обновляет график."""
     selected_label = self.device_var.get()
     device_id = self._device_choices.get(selected_label)
     if device_id is None:

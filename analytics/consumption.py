@@ -16,8 +16,6 @@ from core.models import (
 
 @dataclass
 class ConsumptionSummary:
-  """Сводка потребления и начислений по прибору учета."""
-
   device_id: int
   room_name: str
   resource_name: str
@@ -34,11 +32,6 @@ def get_consumption_summary(
     period_start: datetime | None = None,
     period_end: datetime | None = None,
 ) -> list[ConsumptionSummary]:
-  """Рассчитывает расход ресурсов и ориентировочную стоимость.
-
-  Показания приборов накопительные, поэтому расход за период считается
-  как разность максимального и минимального показаний.
-  """
   end_dt = period_end or datetime.now(timezone.utc)
   start_dt = period_start or (end_dt - timedelta(hours=hours))
 

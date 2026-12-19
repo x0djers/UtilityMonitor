@@ -7,14 +7,12 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-# Базовый расход ресурса за один опрос для каждого прибора.
 BASE_VALUES: dict[int, float] = {
     1: 0.15,
     2: 0.08,
     3: 0.65,
 }
 
-# Начальные накопительные показания приборов.
 INITIAL_VALUES: dict[int, float] = {
     1: 1245.300,
     2: 870.150,
@@ -29,17 +27,10 @@ _state_lock = threading.Lock()
 
 
 def _initial_value(device_id: int) -> float:
-  """Возвращает начальное показание для прибора."""
   return INITIAL_VALUES.get(device_id, DEFAULT_INITIAL)
 
 
 def generate_reading(device_id: int, timestamp_iso: str) -> dict:
-  """Генерирует накопительное показание прибора.
-
-  К текущему значению прибавляется расход за интервал опроса. С
-  вероятностью 5% расход резко увеличивается — это имитация утечки
-  или аварии.
-  """
   base = BASE_VALUES.get(device_id, DEFAULT_BASE)
   is_anomaly = random.random() < 0.05
 
@@ -64,7 +55,6 @@ def generate_reading(device_id: int, timestamp_iso: str) -> dict:
 
 @app.get("/api/readings")
 def get_readings():
-  """Возвращает текущие накопительные показания для приборов ID 1..N."""
   device_count = request.args.get("count", default=3, type=int)
   if device_count < 1:
     return jsonify({"error": "Parameter 'count' must be >= 1"}), 400

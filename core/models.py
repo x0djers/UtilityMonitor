@@ -75,7 +75,6 @@ class ResourceType(Base):
     device_models: Mapped[list["DeviceModel"]] = relationship(
         back_populates="resource_type"
     )
-    # Один действующий тариф на вид ресурса (связь 1:1).
     tariff_plan: Mapped["TariffPlan | None"] = relationship(
         back_populates="resource_type", uselist=False
     )
@@ -181,10 +180,6 @@ class WorkType(Base):
 
 
 class ServiceWork(Base):
-    """Сервисная работа — ассоциативная сущность между прибором и типом
-    работы. Один прибор может иметь много типов работ, и один тип работы
-    может применяться к многим приборам (связь M:N)."""
-
     __tablename__ = "service_works"
     __table_args__ = (
         Index(
@@ -222,7 +217,6 @@ class Measurement(Base):
         Index("ix_measurements_device_id_time", "device_id", "time"),
     )
 
-    # Составной первичный ключ для гипертаблицы TimescaleDB.
     time: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), primary_key=True
     )

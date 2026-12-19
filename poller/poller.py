@@ -14,7 +14,6 @@ POLL_INTERVAL = float(os.getenv("POLL_INTERVAL", "5.0"))
 
 def fetch_readings(url: str, count: int,
                    timeout: float = 5.0) -> list[dict] | None:
-  """Запрашивает показания с HTTP-шлюза."""
   try:
     response = requests.get(url, params={"count": count}, timeout=timeout)
     response.raise_for_status()
@@ -34,7 +33,6 @@ def fetch_readings(url: str, count: int,
 
 
 def save_measurements(readings: list[dict]) -> int:
-  """Сохраняет список показаний в таблицу measurements одним батчем."""
   if not readings:
     return 0
 
@@ -70,7 +68,6 @@ def run_poller(
     count: int = DEVICE_COUNT,
     interval: float = POLL_INTERVAL,
 ) -> None:
-  """Запускает бесконечный цикл опроса шлюза и записи данных в БД."""
   print(
       f"Запуск поллера: URL={url}, "
       f"устройств={count},"

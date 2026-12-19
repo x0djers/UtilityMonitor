@@ -18,7 +18,6 @@ def _get_or_create_incident_type(
     name: str,
     severity: SeverityEnum,
 ) -> IncidentType:
-  """Возвращает существующий тип инцидента или создаёт его при отсутствии."""
   stmt = select(IncidentType).where(IncidentType.name == name)
   inc_type = session.execute(stmt).scalar_one_or_none()
 
@@ -36,7 +35,6 @@ def _has_open_incident(
     type_id: int,
     lookback_minutes: int = 10,
 ) -> bool:
-  """Проверяет, есть ли недавний неразрешённый инцидент по прибору."""
   cutoff = datetime.now(timezone.utc) - timedelta(minutes=lookback_minutes)
 
   stmt = select(Incident).where(
@@ -50,12 +48,6 @@ def _has_open_incident(
 
 
 def _delta_ratio(values: list[float]) -> float | None:
-  """Считает отношение последнего приращения к среднему предыдущих.
-
-  Показания приборов накопительные, поэтому анализируются не сами
-  значения, а их разности. Отрицательные и нулевые приращения
-  (например, после замены прибора) в базовой линии не учитываются.
-  """
   if len(values) < 3:
     return None
 
@@ -80,8 +72,6 @@ def detect_anomalies(
     multiplier_threshold: float = 3.5,
     lookback_minutes: int = 15,
 ) -> list[Incident]:
-  """Проверяет свежие приращения показаний и создаёт инциденты."""
-
   now = datetime.now(timezone.utc)
   window_start = now - timedelta(minutes=lookback_minutes)
   created_incidents: list[Incident] = []
