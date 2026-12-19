@@ -3,8 +3,14 @@ import argparse
 from analytics.anomaly_detector import detect_anomalies
 from analytics.consumption import get_consumption_summary
 from analytics.visualizer import plot_measurements
+from core.database import init_db
 from poller.poller import (DEVICE_COUNT, GATEWAY_URL,
                            POLL_INTERVAL, run_poller)
+
+
+def cmd_init_db(args: argparse.Namespace) -> None:
+  init_db()
+  print("Схема базы данных создана.")
 
 
 def cmd_poll(args: argparse.Namespace) -> None:
@@ -52,6 +58,11 @@ def cmd_plot(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
   parser = argparse.ArgumentParser(prog="utility-monitor")
   subparsers = parser.add_subparsers(dest="command", required=True)
+
+  init_parser = subparsers.add_parser(
+      "init-db", help="Создать схему базы данных"
+  )
+  init_parser.set_defaults(func=cmd_init_db)
 
   poll_parser = subparsers.add_parser(
       "poll", help="Запустить цикл опроса шлюза и записи в БД"
