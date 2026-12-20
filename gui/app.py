@@ -6,17 +6,35 @@ from sqlalchemy.orm import joinedload
 from datetime import datetime, timedelta, timezone
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+from core.auth import has_permission
 from core.database import get_session
-from core.models import Device, DeviceModel, Measurement, Room
+from core.models import (
+    Device,
+    DeviceModel,
+    Measurement,
+    Room,
+    User,
+    UserRoleEnum,
+)
+from gui.login import LoginWindow
+
+
+ROLE_NAMES = {
+    UserRoleEnum.ADMIN: "Администратор",
+    UserRoleEnum.OPERATOR: "Оператор",
+    UserRoleEnum.ANALYST: "Аналитик",
+}
 
 
 class UtilityMonitorApp(tk.Tk):
-  def __init__(self) -> None:
+  def __init__(self, current_user: User) -> None:
     super().__init__()
     self.title("Система учёта и анализа коммунальных ресурсов")
     self.geometry("1080x720")
     self.minsize(840, 540)
 
+    self.current_user = current_user
+    self.logout_requested = False
     self._device_choices: dict[str, int] = {}
 
     self._build_layout()
@@ -27,6 +45,20 @@ class UtilityMonitorApp(tk.Tk):
     header = ttk.Frame(self, padding=(12, 10, 12, 6))
     header.pack(fill=tk.X)
 
+    role_name = ROLE_NAMES.get(
+        self.current_user.role, self.current_user.role.value
+    )
+    ttk.Label(
+        header,
+        text=f"{self.current_user.full_name} ({role_name})",
+    ).pack(side=tk.LEFT)
+
+    ttk.Button(
+        header,
+        text="Выйти",
+        command=self._on_logout,
+    ).pack(side=tk.RIGHT)
+
     self.notebook = ttk.Notebook(self)
     self.notebook.pack(fill=tk.BOTH, expand=True, padx=12, pady=(4, 12))
 
@@ -36,7 +68,8 @@ class UtilityMonitorApp(tk.Tk):
 
     self.notebook.add(self.devices_tab, text="Приборы")
     self.notebook.add(self.monitoring_tab, text="Мониторинг")
-    self.notebook.add(self.incidents_tab, text="Инциденты")
+    if has_permission(self.current_user, "edit_incidents"):
+      self.notebook.add(self.incidents_tab, text="Инциденты")
 
     self._build_devices_tab()
     self._build_monitoring_tab()
@@ -94,6 +127,10 @@ class UtilityMonitorApp(tk.Tk):
   def _on_refresh_devices_click(self) -> None:
     self.refresh_devices()
     self.refresh_device_selector()
+
+  def _on_logout(self) -> None:
+    self.logout_requested = True
+    self.destroy()
 
   def refresh_devices(self) -> None:
     for row_id in self.devices_tree.get_children():
@@ -303,8 +340,18 @@ class UtilityMonitorApp(tk.Tk):
 
 
 def run_gui() -> None:
-  app = UtilityMonitorApp()
-  app.mainloop()
+  while True:
+    login = LoginWindow()
+    login.mainloop()
+
+    if login.current_user is None:
+      break
+
+    app = UtilityMonitorApp(login.current_user)
+    app.mainloop()
+
+    if not app.logout_requested:
+      break
 
 
 if __name__ == "__main__":
