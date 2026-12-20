@@ -8,22 +8,11 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from core.auth import has_permission
 from core.database import get_session
-from core.models import (
-    Device,
-    DeviceModel,
-    Measurement,
-    Room,
-    User,
-    UserRoleEnum,
-)
+from core.models import Device, DeviceModel, Measurement, Room, User
+from gui.admin_tab import AdminTab
+from gui.dialogs import PasswordDialog
 from gui.login import LoginWindow
-
-
-ROLE_NAMES = {
-    UserRoleEnum.ADMIN: "Администратор",
-    UserRoleEnum.OPERATOR: "Оператор",
-    UserRoleEnum.ANALYST: "Аналитик",
-}
+from gui.roles import ROLE_NAMES
 
 
 class UtilityMonitorApp(tk.Tk):
@@ -59,6 +48,12 @@ class UtilityMonitorApp(tk.Tk):
         command=self._on_logout,
     ).pack(side=tk.RIGHT)
 
+    ttk.Button(
+        header,
+        text="Сменить пароль",
+        command=self._on_change_password,
+    ).pack(side=tk.RIGHT, padx=(0, 6))
+
     self.notebook = ttk.Notebook(self)
     self.notebook.pack(fill=tk.BOTH, expand=True, padx=12, pady=(4, 12))
 
@@ -70,6 +65,9 @@ class UtilityMonitorApp(tk.Tk):
     self.notebook.add(self.monitoring_tab, text="Мониторинг")
     if has_permission(self.current_user, "edit_incidents"):
       self.notebook.add(self.incidents_tab, text="Инциденты")
+    if has_permission(self.current_user, "manage_users"):
+      self.admin_tab = AdminTab(self.notebook, self.current_user)
+      self.notebook.add(self.admin_tab, text="Администрирование")
 
     self._build_devices_tab()
     self._build_monitoring_tab()
@@ -131,6 +129,9 @@ class UtilityMonitorApp(tk.Tk):
   def _on_logout(self) -> None:
     self.logout_requested = True
     self.destroy()
+
+  def _on_change_password(self) -> None:
+    PasswordDialog(self, self.current_user)
 
   def refresh_devices(self) -> None:
     for row_id in self.devices_tree.get_children():
