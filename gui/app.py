@@ -12,6 +12,7 @@ from core.models import Device, DeviceModel, Measurement, Room, User
 from gui.admin_tab import AdminTab
 from gui.dialogs import PasswordDialog
 from gui.login import LoginWindow
+from gui.reports_tab import ReportsTab
 from gui.roles import ROLE_NAMES
 
 
@@ -65,6 +66,9 @@ class UtilityMonitorApp(tk.Tk):
     self.notebook.add(self.monitoring_tab, text="Мониторинг")
     if has_permission(self.current_user, "edit_incidents"):
       self.notebook.add(self.incidents_tab, text="Инциденты")
+    if has_permission(self.current_user, "view_reports"):
+      self.reports_tab = ReportsTab(self.notebook, self.current_user)
+      self.notebook.add(self.reports_tab, text="Отчёты")
     if has_permission(self.current_user, "manage_users"):
       self.admin_tab = AdminTab(self.notebook, self.current_user)
       self.notebook.add(self.admin_tab, text="Администрирование")
