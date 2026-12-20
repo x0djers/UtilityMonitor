@@ -16,5 +16,26 @@ services:
       timeout: 5s
       retries: 5
 
+  sftp-init:
+    image: atmoz/sftp
+    container_name: utility_sftp_init
+    entrypoint: ["sh", "-c", "chown -R 1001:1001 /data"]
+    volumes:
+      - sftpdata:/data
+
+  sftp:
+    image: atmoz/sftp
+    container_name: utility_sftp
+    depends_on:
+      sftp-init:
+        condition: service_completed_successfully
+    ports:
+      - "${SFTP_PORT:-2222}:22"
+    command: ${SFTP_USER:-sftpuser}:${SFTP_PASSWORD:?Set SFTP_PASSWORD in .env}:1001:1001:${SFTP_REMOTE_DIR:-upload}
+    volumes:
+      - sftpdata:/home/${SFTP_USER:-sftpuser}/upload
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  sftpdata:
