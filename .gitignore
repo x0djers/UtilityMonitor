@@ -31,4 +31,9 @@ backups/
 *.dump
 logs/
 *.log
-reports
+reports/*.png
+reports/*.csv
+reports/*.xlsx
+reports/*.pdf
+reports/*.docx
+reports/*.json
