@@ -12,39 +12,31 @@ from core.models import BackupLog, BackupStatusEnum
 
 def _dump_database(path: Path) -> None:
     url = make_url(os.environ["ADMIN_DATABASE_URL"])
-    host = url.host or "localhost"
-    port = url.port or 5432
     user = url.username or "postgres"
     database = url.database or "utility_monitor_db"
-    password = url.password or ""
+    container = os.getenv("DB_CONTAINER", "utility_monitor")
 
     command = [
+        "docker",
+        "exec",
+        container,
         "pg_dump",
-        "-Fc",
-        "--no-owner",
-        "--no-privileges",
-        "-h",
-        host,
-        "-p",
-        str(port),
         "-U",
         user,
         "-d",
         database,
-        "-f",
-        str(path),
+        "-Fc",
+        "--no-owner",
+        "--no-privileges",
     ]
 
-    environment = os.environ.copy()
-    environment["PGPASSWORD"] = password
-
-    subprocess.run(
-        command,
-        check=True,
-        capture_output=True,
-        text=True,
-        env=environment,
-    )
+    with path.open("wb") as file:
+        subprocess.run(
+            command,
+            check=True,
+            stdout=file,
+            stderr=subprocess.PIPE,
+        )
 
 
 def _upload_and_cleanup(local_path: Path, filename: str) -> str:
