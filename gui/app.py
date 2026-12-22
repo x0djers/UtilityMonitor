@@ -12,6 +12,7 @@ from core.models import Device, DeviceModel, Measurement, Room, User
 from gui.admin_tab import AdminTab
 from gui.backup_tab import BackupTab
 from gui.dialogs import PasswordDialog
+from gui.incidents_tab import IncidentsTab
 from gui.login import LoginWindow
 from gui.reports_tab import ReportsTab
 from gui.roles import ROLE_NAMES
@@ -61,11 +62,13 @@ class UtilityMonitorApp(tk.Tk):
 
     self.devices_tab = ttk.Frame(self.notebook, padding=10)
     self.monitoring_tab = ttk.Frame(self.notebook, padding=10)
-    self.incidents_tab = ttk.Frame(self.notebook, padding=10)
 
     self.notebook.add(self.devices_tab, text="Приборы")
     self.notebook.add(self.monitoring_tab, text="Мониторинг")
     if has_permission(self.current_user, "edit_incidents"):
+      self.incidents_tab = IncidentsTab(
+          self.notebook, self.current_user
+      )
       self.notebook.add(self.incidents_tab, text="Инциденты")
     if has_permission(self.current_user, "view_reports"):
       self.reports_tab = ReportsTab(self.notebook, self.current_user)
@@ -79,7 +82,6 @@ class UtilityMonitorApp(tk.Tk):
 
     self._build_devices_tab()
     self._build_monitoring_tab()
-    self._build_incidents_tab()
 
   def _build_devices_tab(self) -> None:
     toolbar = ttk.Frame(self.devices_tab)
@@ -340,13 +342,6 @@ class UtilityMonitorApp(tk.Tk):
 
     self.monitoring_status_var.set(f"Точек: {len(rows)}")
     self.canvas.draw()
-
-  def _build_incidents_tab(self) -> None:
-    ttk.Label(
-        self.incidents_tab,
-        text="Инциденты",
-    ).pack(anchor=tk.W)
-
 
 def run_gui() -> None:
   while True:
