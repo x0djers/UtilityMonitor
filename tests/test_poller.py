@@ -2,7 +2,12 @@ import requests
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-from poller.poller import fetch_readings, save_measurements
+from poller.poller import (
+    fetch_readings,
+    import_readings,
+    load_device_ids,
+    validate_readings,
+)
 
 
 def test_fetch_readings_success():
@@ -35,27 +40,49 @@ def test_fetch_readings_network_error():
   assert data is None
 
 
-def test_save_measurements_batch():
+def test_validate_readings_rejects_invalid_items():
+  valid_time = datetime(2026, 12, 9, 20, 0,
+                        tzinfo=timezone.utc).isoformat()
+  readings = [
+      {"device_id": 1, "time": valid_time, "value": 0.15},
+      {"device_id": 2, "time": valid_time, "value": 0.5},
+      {"device_id": 1, "time": "bad-timestamp", "value": 0.5},
+      {"device_id": 1, "time": valid_time, "value": -1},
+  ]
+
+  objects, errors = validate_readings(readings, {1})
+
+  assert len(objects) == 1
+  assert len(errors) == 3
+
+
+def test_import_readings_batch():
   mock_session = MagicMock()
   mock_session.__enter__.return_value = mock_session
 
+  valid_time = datetime(2026, 12, 9, 20, 0,
+                        tzinfo=timezone.utc).isoformat()
   readings = [
-      {
-          "device_id": 1,
-          "time": datetime(2026, 12, 9, 20, 0,
-                           tzinfo=timezone.utc).isoformat(),
-          "value": 0.15,
-      },
-      {
-          "device_id": "invalid_id",
-          "time": "bad-timestamp",
-          "value": 0.99,
-      },
+      {"device_id": 1, "time": valid_time, "value": 0.15},
+      {"device_id": "invalid_id", "time": valid_time, "value": 0.99},
   ]
 
   with patch("poller.poller.get_session", return_value=mock_session):
-    saved = save_measurements(readings)
+    result = import_readings(readings, {1})
 
-  assert saved == 1
+  assert result.total == 2
+  assert result.accepted == 1
+  assert result.rejected == 1
   mock_session.add_all.assert_called_once()
   mock_session.commit.assert_called_once()
+
+
+def test_load_device_ids():
+  mock_session = MagicMock()
+  mock_session.__enter__.return_value = mock_session
+  mock_session.query.return_value.all.return_value = [(1,), (2,)]
+
+  with patch("poller.poller.get_session", return_value=mock_session):
+    device_ids = load_device_ids()
+
+  assert device_ids == {1, 2}
