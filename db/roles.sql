@@ -34,3 +34,5 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO utility_operator;
 GRANT SELECT ON rooms, resource_types, device_models, tariff_plans,
     devices, work_types, service_works, measurements,
     incident_types, incidents TO utility_analyst;
+GRANT SELECT ON mv_daily_resource_consumption
+    TO utility_admin, utility_operator, utility_analyst, utility_app;

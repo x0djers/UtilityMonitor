@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 
+from analytics.views import refresh_analytics_views
 from core.database import get_admin_session
 from core.models import (
     Device,
@@ -325,6 +326,7 @@ def main() -> None:
 
         session.commit()
 
+    refresh_analytics_views()
     print("Тестовые данные сгенерированы:")
     print(f"  devices: {DEVICE_TARGET}")
     print(f"  measurements: {measurements}")

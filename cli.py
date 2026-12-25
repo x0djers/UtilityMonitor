@@ -3,6 +3,7 @@ import argparse
 from analytics.anomaly_detector import detect_anomalies
 from analytics.consumption import get_consumption_summary
 from analytics.visualizer import plot_measurements
+from analytics.views import create_analytics_views, refresh_analytics_views
 from core.database import init_db
 from poller.poller import (DEVICE_COUNT, GATEWAY_URL,
                            POLL_INTERVAL, run_poller)
@@ -10,7 +11,13 @@ from poller.poller import (DEVICE_COUNT, GATEWAY_URL,
 
 def cmd_init_db(args: argparse.Namespace) -> None:
   init_db()
-  print("Схема базы данных создана.")
+  create_analytics_views()
+  print("Схема и аналитические представления созданы.")
+
+
+def cmd_refresh_views(args: argparse.Namespace) -> None:
+  refresh_analytics_views()
+  print("Аналитические представления обновлены.")
 
 
 def cmd_poll(args: argparse.Namespace) -> None:
@@ -60,9 +67,16 @@ def build_parser() -> argparse.ArgumentParser:
   subparsers = parser.add_subparsers(dest="command", required=True)
 
   init_parser = subparsers.add_parser(
-      "init-db", help="Создать схему базы данных"
+      "init-db",
+      help="Создать схему и аналитические представления",
   )
   init_parser.set_defaults(func=cmd_init_db)
+
+  refresh_parser = subparsers.add_parser(
+      "refresh-views",
+      help="Обновить аналитические представления",
+  )
+  refresh_parser.set_defaults(func=cmd_refresh_views)
 
   poll_parser = subparsers.add_parser(
       "poll", help="Запустить цикл опроса шлюза и записи в БД"
