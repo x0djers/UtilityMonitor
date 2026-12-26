@@ -10,6 +10,7 @@ from core.auth import has_permission
 from core.database import get_session
 from core.models import Device, DeviceModel, Measurement, User
 from gui.admin_tab import AdminTab
+from gui.analytics_tab import AnalyticsTab
 from gui.backup_tab import BackupTab
 from gui.devices_tab import DevicesTab
 from gui.dialogs import PasswordDialog
@@ -77,6 +78,10 @@ class UtilityMonitorApp(tk.Tk):
     if has_permission(self.current_user, "view_reports"):
       self.reports_tab = ReportsTab(self.notebook, self.current_user)
       self.notebook.add(self.reports_tab, text="Отчёты")
+      self.analytics_tab = AnalyticsTab(
+          self.notebook, self.current_user
+      )
+      self.notebook.add(self.analytics_tab, text="Аналитика")
     if has_permission(self.current_user, "manage_backups"):
       self.backup_tab = BackupTab(self.notebook, self.current_user)
       self.notebook.add(self.backup_tab, text="Резервные копии")
